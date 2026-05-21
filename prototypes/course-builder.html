@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>New Course — Josh Grieve's First</title>
+  <link rel="stylesheet" href="../design-system/index.css">
+  <style>
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+
+    /* Page-level sticky topbar (inside admin-content) */
+    .page-topbar { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); padding:0 var(--page-gutter); height:var(--topbar-height); background:var(--color-surface-card); border-bottom:1px solid var(--color-border); flex-shrink:0; position:sticky; top:0; z-index:var(--z-raised); }
+    .breadcrumb { display:flex; align-items:center; gap:var(--space-2); font-family:var(--font-family-ui); font-size:var(--font-size-small); color:var(--color-text-muted); list-style:none; margin:0; padding:0; }
+    .breadcrumb-item { display:flex; align-items:center; gap:var(--space-2); }
+    .breadcrumb-item a { color:var(--color-text-secondary); text-decoration:none; }
+    .breadcrumb-item a:hover { color:var(--color-text); }
+    .breadcrumb-sep { width:14px; height:14px; color:var(--color-text-muted); }
+    .breadcrumb-item:last-child { color:var(--color-text); font-weight:var(--font-weight-medium); }
+    .topbar-actions { display:flex; align-items:center; gap:var(--space-2); }
+    .autosave-badge { display:inline-flex; align-items:center; gap:var(--space-1); font-size:var(--font-size-small); color:var(--color-text-muted); margin-right:var(--space-2); }
+    .autosave-dot { width:6px; height:6px; border-radius:50%; background:var(--color-success); flex-shrink:0; }
+
+    /* Builder layout */
+    .builder-page { padding:var(--space-8); }
+    .builder-heading { font-size:var(--font-size-display); font-weight:var(--font-weight-bold); color:var(--color-text); letter-spacing:-0.02em; margin-bottom:var(--space-6); }
+    .builder-layout { display:grid; grid-template-columns:1fr 300px; gap:var(--space-6); align-items:start; }
+    @media(max-width:860px){ .builder-layout{grid-template-columns:1fr;} }
+    .builder-sidebar { position:sticky; top:calc(var(--topbar-height) + var(--space-4)); }
+
+    /* Upload zone (thumbnail empty state) */
+    .upload-zone { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:var(--space-8) var(--space-6); border:2px dashed var(--color-border-strong); border-radius:var(--radius-md); background:var(--color-surface-app); text-align:center; cursor:pointer; transition:border-color 120ms,background-color 120ms; }
+    .upload-zone:hover,.upload-zone:focus-within { border-color:var(--color-brand); background:var(--color-brand-muted); }
+    .upload-zone-icon { width:40px; height:40px; color:var(--color-text-muted); margin-bottom:var(--space-3); }
+    .upload-zone-label { font-size:var(--font-size-body); font-weight:var(--font-weight-medium); color:var(--color-text); margin-bottom:var(--space-1); }
+    .upload-zone-hint { font-size:var(--font-size-small); color:var(--color-text-muted); }
+
+    /* Lesson list */
+    .lesson-list { display:flex; flex-direction:column; gap:var(--space-2); }
+    .lesson-row { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); background:var(--color-surface-card); border:1px solid var(--color-border); border-radius:var(--radius-md); }
+    .lesson-grip { width:16px; height:16px; color:var(--color-text-muted); cursor:grab; flex-shrink:0; }
+    .lesson-num { font-size:var(--font-size-small); color:var(--color-text-muted); min-width:20px; text-align:right; flex-shrink:0; }
+  </style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="app-main" id="app-main">
+    <!-- header injected by shell.js -->
+    <div class="app-body">
+      <!-- nav injected by shell.js -->
+      <main class="admin-content" id="main-content" tabindex="-1">
+
+        <!-- Page-level topbar -->
+        <header class="page-topbar">
+          <nav aria-label="Breadcrumb">
+            <ol class="breadcrumb">
+              <li class="breadcrumb-item"><a href="./dashboard.html">Products</a></li>
+              <li class="breadcrumb-item">
+                <svg class="breadcrumb-sep" aria-hidden="true"><use href="#sh-chevron-right"/></svg>
+                New course
+              </li>
+            </ol>
+          </nav>
+          <div class="topbar-actions">
+            <span class="autosave-badge" aria-live="polite">
+              <span class="autosave-dot" aria-hidden="true"></span>
+              All changes saved
+            </span>
+            <button class="btn btn-secondary btn-sm" id="save-btn" onclick="saveForm()">Save draft</button>
+            <button class="btn btn-primary btn-sm" id="publish-btn" onclick="publishCourse()">Publish</button>
+          </div>
+        </header>
+
+        <!-- Page content -->
+        <div class="builder-page">
+          <h1 class="builder-heading">New course</h1>
+
+          <form id="course-form" onsubmit="return false;" novalidate>
+            <div class="builder-layout">
+
+              <!-- Main column -->
+              <div style="display:flex;flex-direction:column;gap:var(--space-6);">
+
+                <!-- Overview card -->
+                <div class="card">
+                  <div class="card-header"><h2 class="card-title">Overview</h2></div>
+                  <div class="card-body" style="display:flex;flex-direction:column;gap:var(--space-4);">
+                    <div class="field">
+                      <label class="field-label" for="course-title">
+                        Course title <span class="field-required" aria-hidden="true">*</span>
+                      </label>
+                      <input class="field-input" id="course-title" type="text"
+                             placeholder="e.g. Introduction to Copywriting"
+                             required aria-required="true" aria-describedby="course-title-err"
+                             style="font-size:1.05rem;height:44px;">
+                      <p class="field-error" id="course-title-err" role="alert"></p>
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="course-subtitle">Subtitle</label>
+                      <input class="field-input" id="course-subtitle" type="text" placeholder="A short tagline for your course page">
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="course-desc">Description</label>
+                      <textarea class="field-textarea" id="course-desc" rows="4" placeholder="Describe what students will learn. Appears on your course page and in search results."></textarea>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);">
+                      <div class="field">
+                        <label class="field-label" for="course-category">Category</label>
+                        <select class="field-select" id="course-category">
+                          <option value="">Select category…</option>
+                          <option>Business</option><option>Marketing</option>
+                          <option>Coaching</option><option>Health &amp; Wellness</option><option>Creative</option>
+                        </select>
+                      </div>
+                      <div class="field">
+                        <label class="field-label" for="course-level">Level</label>
+                        <select class="field-select" id="course-level">
+                          <option value="">Select level…</option>
+                          <option>Beginner</option><option>Intermediate</option>
+                          <option>Advanced</option><option>All levels</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Course image card -->
+                <div class="card">
+                  <div class="card-header">
+                    <div>
+                      <h2 class="card-title">Course image</h2>
+                      <p class="card-subtitle">Appears on your product page and in student libraries.</p>
+                    </div>
+                  </div>
+                  <div class="card-body">
+                    <label class="upload-zone" tabindex="0" aria-label="Upload course image. Accepts JPG, PNG, WebP up to 5 MB.">
+                      <svg class="upload-zone-icon" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+                        <rect x="4" y="8" width="32" height="24" rx="4" stroke="currentColor" stroke-width="1.75"/>
+                        <circle cx="14" cy="17" r="3" stroke="currentColor" stroke-width="1.5"/>
+                        <path d="M4 28l8-7 6 5 5-4 9 9" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                      </svg>
+                      <p class="upload-zone-label">Click to upload or drag and drop</p>
+                      <p class="upload-zone-hint">JPG, PNG, or WebP · Max 5 MB · 1280×720 recommended</p>
+                      <input type="file" accept="image/*" class="sr-only" aria-hidden="true">
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Curriculum card -->
+                <div class="card card-flush">
+                  <div class="card-header" style="padding:var(--space-5) var(--space-6) 0;">
+                    <div>
+                      <h2 class="card-title">Curriculum</h2>
+                      <p class="card-subtitle">Drag to reorder. Students progress through lessons in order by default.</p>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="addLesson()">
+                      <svg aria-hidden="true"><use href="#sh-plus"/></svg>Add lesson
+                    </button>
+                  </div>
+                  <div style="padding:var(--space-5) var(--space-6);">
+                    <div class="lesson-list" id="lesson-list"></div>
+                    <div class="empty-state empty-state-compact" id="curriculum-empty" style="padding:var(--space-8) var(--space-4);">
+                      <svg class="empty-state-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                        <rect x="8" y="8" width="32" height="32" rx="4" stroke="currentColor" stroke-width="2"/>
+                        <path d="M16 16h16M16 22h10M16 28h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                      </svg>
+                      <h3 class="empty-state-heading">No lessons yet</h3>
+                      <p class="empty-state-body">Add your first lesson to start building your curriculum.</p>
+                      <button type="button" class="btn btn-secondary btn-sm empty-state-action" onclick="addLesson()">
+                        <svg aria-hidden="true"><use href="#sh-plus"/></svg>Add first lesson
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+              </div><!-- /main column -->
+
+              <!-- Sidebar -->
+              <aside class="builder-sidebar" aria-label="Publish settings">
+                <div class="card" style="margin-bottom:var(--space-4);">
+                  <div class="card-header"><h2 class="card-title">Status</h2></div>
+                  <div class="card-body" style="display:flex;flex-direction:column;gap:var(--space-3);">
+                    <div style="display:flex;align-items:center;justify-content:space-between;">
+                      <span style="font-size:var(--font-size-body);color:var(--color-text-secondary);">Visibility</span>
+                      <span class="pill pill-draft" id="status-pill">Draft</span>
+                    </div>
+                    <div class="field">
+                      <label class="field-label" for="course-visibility">Access</label>
+                      <select class="field-select" id="course-visibility">
+                        <option>Public — anyone can enroll</option>
+                        <option>Private — invite only</option>
+                        <option>Hidden — not listed publicly</option>
+                      </select>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2);border-top:1px solid var(--color-border);">
+                      <button type="button" class="btn btn-primary" style="width:100%;" onclick="publishCourse()">Publish course</button>
+                      <button type="button" class="btn btn-ghost" style="width:100%;" onclick="saveForm()">Save as draft</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-header"><h2 class="card-title">Pricing</h2></div>
+                  <div class="card-body" style="display:flex;flex-direction:column;gap:var(--space-3);">
+                    <div class="field">
+                      <label class="field-label" for="price-type">Pricing model</label>
+                      <select class="field-select" id="price-type" onchange="togglePrice(this.value)">
+                        <option value="paid">One-time payment</option>
+                        <option value="subscription">Subscription</option>
+                        <option value="free">Free</option>
+                      </select>
+                    </div>
+                    <div class="field" id="price-field">
+                      <label class="field-label" for="course-price">Price</label>
+                      <div class="field-input-group">
+                        <span class="field-addon">$</span>
+                        <input class="field-input" id="course-price" type="number" min="0" step="0.01" placeholder="297.00">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+            </div>
+          </form>
+        </div>
+
+      </main>
+    </div>
+  </div>
+</div>
+
+<script src="../design-system/shell.js"></script>
+<script>
+  initShell({ activeNav: 'products' });
+
+  var lessonCount = 0;
+  function addLesson() {
+    lessonCount++;
+    var list  = document.getElementById('lesson-list');
+    var empty = document.getElementById('curriculum-empty');
+    empty.style.display = 'none';
+    var row = document.createElement('div');
+    row.className = 'lesson-row';
+    row.innerHTML =
+      '<svg class="lesson-grip" aria-hidden="true"><use href="#sh-grip"/></svg>' +
+      '<span class="lesson-num">' + lessonCount + '.</span>' +
+      '<input class="field-input" style="flex:1;height:32px;" type="text" placeholder="Lesson title…" aria-label="Lesson ' + lessonCount + ' title">' +
+      '<button type="button" class="btn btn-ghost btn-icon btn-sm" aria-label="Remove lesson">' +
+        '<svg aria-hidden="true"><use href="#sh-trash"/></svg>' +
+      '</button>';
+    row.querySelector('button').addEventListener('click', function() {
+      row.remove();
+      if (!document.querySelector('.lesson-row')) document.getElementById('curriculum-empty').style.display = '';
+    });
+    list.appendChild(row);
+    row.querySelector('input').focus();
+  }
+
+  function saveForm() {
+    var t = document.getElementById('course-title');
+    if (!t.value.trim()) {
+      t.closest('.field').classList.add('is-error');
+      document.getElementById('course-title-err').textContent = 'Course title is required before saving.';
+      t.focus(); return;
+    }
+    var btn = document.getElementById('save-btn');
+    btn.classList.add('btn-loading'); btn.setAttribute('aria-busy','true'); btn.disabled = true;
+    setTimeout(function() {
+      btn.classList.remove('btn-loading'); btn.removeAttribute('aria-busy'); btn.disabled = false;
+      showToast('success', 'Draft saved', 'All changes saved successfully.');
+    }, 1200);
+  }
+
+  function publishCourse() {
+    var t = document.getElementById('course-title');
+    if (!t.value.trim()) {
+      t.closest('.field').classList.add('is-error');
+      document.getElementById('course-title-err').textContent = 'Course title is required before publishing.';
+      t.focus(); return;
+    }
+    var btn = document.getElementById('publish-btn');
+    btn.classList.add('btn-loading'); btn.setAttribute('aria-busy','true'); btn.disabled = true;
+    setTimeout(function() {
+      btn.classList.remove('btn-loading'); btn.removeAttribute('aria-busy'); btn.disabled = false;
+      document.getElementById('status-pill').className = 'pill pill-published';
+      document.getElementById('status-pill').textContent = 'Published';
+      showToast('success', 'Course published', t.value + ' is now live.');
+    }, 1800);
+  }
+
+  function togglePrice(v) {
+    document.getElementById('price-field').style.display = v === 'free' ? 'none' : '';
+  }
+
+  document.addEventListener('blur', function(e) {
+    if (!e.target.matches('.field-input,.field-textarea')) return;
+    var inp   = e.target;
+    var field = inp.closest('.field');
+    if (!field) return;
+    var errId = inp.getAttribute('aria-describedby');
+    var errEl = errId ? document.getElementById(errId) : null;
+    if (inp.required && !inp.value.trim()) {
+      field.classList.add('is-error'); inp.setAttribute('aria-invalid','true');
+      if (errEl) errEl.textContent = (inp.labels[0] ? inp.labels[0].textContent.replace('*','').trim() : 'This field') + ' is required.';
+    } else {
+      field.classList.remove('is-error'); inp.removeAttribute('aria-invalid');
+      if (errEl) errEl.textContent = '';
+    }
+  }, true);
+</script>
+</body>
+</html>

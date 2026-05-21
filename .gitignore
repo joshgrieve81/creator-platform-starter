@@ -1,0 +1,8 @@
+.DS_Store
+Thumbs.db
+
+# Local editor / agent config (optional machine-specific)
+.claude/settings.local.json
+
+# Live preview session artifacts
+.impeccable/

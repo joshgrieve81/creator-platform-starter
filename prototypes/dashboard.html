@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Josh Grieve's First</title>
+  <link rel="stylesheet" href="../design-system/index.css">
+  <style>
+    .dash-page { padding: var(--space-8) var(--space-8) var(--space-12); }
+    .dash-welcome { font-size:1.75rem; font-weight:var(--font-weight-bold); color:var(--color-text); letter-spacing:-0.02em; margin-bottom:var(--space-6); }
+
+    /* overflow:visible so tooltips can escape the card bounds */
+    .metrics-card { border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-card); margin-bottom:var(--space-4); }
+    .metrics-filters { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-4) var(--space-5); border-bottom:1px solid var(--color-border); }
+    .filter-spacer { flex:1; }
+    .filter-pill { display:inline-flex; align-items:center; gap:5px; padding:5px var(--space-3); border:1px solid var(--color-border-strong); border-radius:var(--radius-full); background:var(--color-surface-card); font-family:var(--font-family-ui); font-size:var(--font-size-small); font-weight:var(--font-weight-medium); color:var(--color-text); cursor:pointer; white-space:nowrap; transition:background-color 80ms; }
+    .filter-pill:hover { background:var(--color-surface-app); }
+    .filter-pill svg { width:13px; height:13px; color:var(--color-text-muted); flex-shrink:0; }
+    .customize-btn { display:inline-flex; align-items:center; gap:5px; padding:5px var(--space-3); border:none; background:transparent; font-family:var(--font-family-ui); font-size:var(--font-size-small); font-weight:var(--font-weight-medium); color:var(--color-text-secondary); cursor:pointer; border-radius:var(--radius-full); transition:background-color 80ms; }
+    .customize-btn:hover { background:var(--color-surface-app); }
+    .customize-btn svg { width:13px; height:13px; }
+
+    .metrics-body { display:grid; grid-template-columns:1fr 180px; }
+    .metrics-row { display:grid; grid-template-columns:repeat(4,1fr); margin-bottom:var(--space-5); gap:0; }
+    .metric-item {
+      padding: var(--space-3) var(--space-4);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: background-color 100ms ease;
+      position: relative;
+    }
+    /* Separator — drawn as a ::before pseudo on non-first items so the
+       background highlight on the previous item can sit behind it */
+    .metric-item + .metric-item::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 20%; bottom: 20%;
+      width: 1px;
+      background: var(--color-border);
+    }
+    .metric-item.is-active,
+    .metric-item:hover { background-color: #F9FAFB; } /* one shade lighter than surface-app */
+    .metric-label-row { display:flex; align-items:center; gap:4px; margin-bottom:var(--space-1); }
+    .metric-label {
+      font-size: var(--font-size-small);
+      color: var(--color-text-secondary);
+      text-decoration-line: underline;
+      text-decoration-style: dashed;
+      text-decoration-color: var(--color-text-muted);
+      text-underline-offset: 3px;
+      cursor: default;
+    }
+    /* Eye icon — hidden until card is hovered or active */
+    .metric-eye {
+      width: 13px; height: 13px; color: var(--color-text-muted);
+      flex-shrink: 0; display: block; cursor: default;
+      opacity: 0;
+      transition: opacity 80ms ease;
+    }
+    .metric-item:hover .metric-eye,
+    .metric-item.is-active .metric-eye { opacity: 1; }
+
+    /* Tooltip inside metric cards: left-align to label, sit below the row */
+    .metric-item .tooltip { min-width: 220px; }
+    .metric-value { font-size:1.3rem; font-weight:var(--font-weight-bold); color:var(--color-text); letter-spacing:-0.02em; line-height:1; }
+
+    /* Responsive chart — height is fixed, width stretches */
+    .chart-area { display:block; width:100%; }
+    .chart-area svg {
+      display:block; width:100%; overflow:visible;
+      font-family:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+      font-size:11px;
+    }
+    .chart-legend { display:flex; align-items:center; gap:var(--space-5); margin-top:var(--space-4); font-size:var(--font-size-small); color:var(--color-text-muted); font-family:var(--font-family-ui); }
+    .legend-item { display:flex; align-items:center; gap:var(--space-2); }
+    .legend-line-solid { width:20px; height:2px; background:var(--color-text); display:block; }
+    .legend-line-dotted { width:20px; height:0; border-top:2px dashed var(--color-text-muted); display:block; }
+
+    /* More breathing room in the main metrics area */
+    .metrics-main { border-right:1px solid var(--color-border); padding:var(--space-6) var(--space-6) var(--space-5); }
+
+    .metrics-rail { display:flex; flex-direction:column; }
+    .rail-card { padding:var(--space-4); flex:1; }
+    .rail-card + .rail-card { border-top:1px solid var(--color-border); }
+    .rail-label { font-size:var(--font-size-small); color:var(--color-text-secondary); margin-bottom:1px; }
+    .rail-sublabel { font-size:11px; color:var(--color-text-muted); margin-bottom:var(--space-2); }
+    .rail-value { font-size:1.25rem; font-weight:var(--font-weight-bold); color:var(--color-text); letter-spacing:-0.02em; line-height:1; }
+    .rail-link { display:inline-flex; align-items:center; gap:3px; font-size:var(--font-size-small); color:var(--color-text-link); text-decoration:none; margin-top:var(--space-2); }
+    .rail-link:hover { text-decoration:underline; }
+    .rail-link svg { width:12px; height:12px; }
+
+    .info-banner { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); border:1px solid var(--color-border); border-radius:var(--radius-md); background:var(--color-surface-card); font-size:var(--font-size-body); color:var(--color-text-secondary); margin-bottom:var(--space-8); }
+    .info-banner-icon { width:28px; height:28px; border-radius:50%; background:var(--color-brand-muted); color:var(--color-brand); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .info-banner-icon svg { width:14px; height:14px; }
+
+    .get-more-heading { font-size:var(--font-size-h2); font-weight:var(--font-weight-semibold); color:var(--color-text); margin-bottom:var(--space-4); }
+    .promo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:var(--space-4); }
+    .promo-card { border:1px solid var(--color-border); border-radius:var(--radius-md); padding:var(--space-6); text-align:center; background:var(--color-surface-card); }
+    .promo-icon-wrap { width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto var(--space-4); }
+    .promo-icon-wrap svg { width:28px; height:28px; flex-shrink:0; }
+    .promo-title { font-size:var(--font-size-body); font-weight:var(--font-weight-semibold); color:var(--color-text); margin-bottom:var(--space-2); }
+    .promo-desc { font-size:var(--font-size-small); color:var(--color-text-secondary); line-height:var(--line-height-relaxed); margin-bottom:var(--space-4); }
+    .promo-btn { display:inline-flex; align-items:center; justify-content:center; padding:7px var(--space-4); border:1px solid var(--color-border-strong); border-radius:var(--radius-full); background:transparent; font-family:var(--font-family-ui); font-size:var(--font-size-small); font-weight:var(--font-weight-medium); color:var(--color-text); cursor:pointer; text-decoration:none; transition:background-color 80ms; }
+    .promo-btn:hover { background:var(--color-surface-app); }
+  </style>
+</head>
+<body>
+
+<div class="app" id="app">
+  <div class="app-main" id="app-main">
+    <!-- header injected by shell.js -->
+    <div class="app-body">
+      <!-- nav injected by shell.js -->
+      <main class="admin-content" id="main-content" tabindex="-1">
+        <div class="dash-page">
+
+          <h1 class="dash-welcome">Welcome to Kajabi, Josh!</h1>
+
+          <div class="metrics-card">
+            <div class="metrics-filters">
+              <button class="filter-pill">
+                <svg aria-hidden="true"><use href="#sh-calendar"/></svg>
+                Last 7 days
+                <svg aria-hidden="true"><use href="#sh-chevron-down"/></svg>
+              </button>
+              <button class="filter-pill">
+                USD <svg aria-hidden="true"><use href="#sh-chevron-down"/></svg>
+              </button>
+              <span class="filter-spacer"></span>
+              <button class="customize-btn">
+                <svg aria-hidden="true"><use href="#sh-sliders"/></svg>
+                Customize metrics
+              </button>
+            </div>
+            <div class="metrics-body">
+              <div class="metrics-main">
+                <div class="metrics-row">
+                  <div class="metric-item">
+                    <div class="metric-label-row">
+                      <span class="metric-label">Gross revenue</span>
+                      <div class="tooltip-anchor">
+                        <svg class="metric-eye" aria-label="About gross revenue"><use href="#sh-eye"/></svg>
+                        <div class="tooltip" role="tooltip">
+                          <p class="tooltip-title">Gross revenue</p>
+                          <p class="tooltip-body">Total revenue from all offers during the selected period, before fees or refunds.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="metric-value">$22,210</div>
+                  </div>
+                  <div class="metric-item">
+                    <div class="metric-label-row">
+                      <span class="metric-label">Subscription revenue</span>
+                      <div class="tooltip-anchor">
+                        <svg class="metric-eye" aria-label="About subscription revenue"><use href="#sh-eye"/></svg>
+                        <div class="tooltip" role="tooltip">
+                          <p class="tooltip-title">Subscription revenue</p>
+                          <p class="tooltip-body">The total amount of recurring revenue over the selected timeframe.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="metric-value">$8,450</div>
+                  </div>
+                  <div class="metric-item">
+                    <div class="metric-label-row">
+                      <span class="metric-label">Opt-ins</span>
+                      <div class="tooltip-anchor">
+                        <svg class="metric-eye" aria-label="About opt-ins"><use href="#sh-eye"/></svg>
+                        <div class="tooltip" role="tooltip">
+                          <p class="tooltip-title">Opt-ins</p>
+                          <p class="tooltip-body">New email subscribers who opted in to your list during the selected period.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="metric-value">47</div>
+                  </div>
+                  <div class="metric-item">
+                    <div class="metric-label-row">
+                      <span class="metric-label">Offers sold</span>
+                      <div class="tooltip-anchor">
+                        <svg class="metric-eye" aria-label="About offers sold"><use href="#sh-eye"/></svg>
+                        <div class="tooltip" role="tooltip">
+                          <p class="tooltip-title">Offers sold</p>
+                          <p class="tooltip-body">Total number of offers purchased during the selected period, across all pricing models.</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="metric-value">12</div>
+                  </div>
+                </div>
+                <div class="chart-area" id="chart-area" role="img" aria-label="Revenue chart May 3–10 vs previous period">
+                  <!-- SVG rendered and re-drawn by chart JS below -->
+                  <svg aria-hidden="true"></svg>
+                  <div class="chart-legend">
+                    <div class="legend-item"><span class="legend-line-dotted"></span><span>Apr 25 - May 2</span></div>
+                    <div class="legend-item"><span class="legend-line-solid"></span><span>May 3 - May 10</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="metrics-rail">
+                <div class="rail-card">
+                  <p class="rail-label">Net revenue</p>
+                  <p class="rail-sublabel">All-time</p>
+                  <p class="rail-value">$84,230</p>
+                </div>
+                <div class="rail-card">
+                  <p class="rail-label">Balance</p>
+                  <p class="rail-value">$12,450</p>
+                  <a href="#" class="rail-link">Withdraw funds <svg aria-hidden="true"><use href="#sh-external"/></svg></a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="info-banner" role="status">
+            <div class="info-banner-icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 18c0-3.314 2.686-5 6-5s6 1.686 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </div>
+            <span>Additional information required for payment account</span>
+          </div>
+
+          <h2 class="get-more-heading">Get more out of Kajabi</h2>
+          <div class="promo-grid">
+            <div class="promo-card">
+              <div class="promo-icon-wrap" style="background:#7C3AED;"><svg viewBox="0 0 28 28" fill="none"><use href="#sh-people"/></svg></div>
+              <p class="promo-title">Partner Program</p>
+              <p class="promo-desc">Refer your network. Earn cash and recurring Kajabi commissions.</p>
+              <a href="#" class="promo-btn">Join today</a>
+            </div>
+            <div class="promo-card">
+              <div class="promo-icon-wrap" style="background:#2563EB;"><svg viewBox="0 0 28 28" fill="none"><use href="#sh-grad"/></svg></div>
+              <p class="promo-title">Kajabi University</p>
+              <p class="promo-desc">Access our resources, tailored to help you thrive.</p>
+              <a href="#" class="promo-btn">Visit university</a>
+            </div>
+            <div class="promo-card">
+              <div class="promo-icon-wrap" style="background:#111827;"><svg viewBox="0 0 28 28" fill="none"><use href="#sh-k"/></svg></div>
+              <p class="promo-title">Kajabi Experts</p>
+              <p class="promo-desc">Hire a vetted Kajabi Expert to level up your business.</p>
+              <a href="#" class="promo-btn">Visit store</a>
+            </div>
+          </div>
+
+        </div>
+      </main>
+    </div>
+  </div>
+  <!-- ai-drawer injected by shell.js -->
+</div>
+
+<script src="../design-system/shell.js"></script>
+<script>initShell({ activeNav: 'dashboard' });</script>
+<script>
+/* ── Responsive revenue chart ────────────────────────────────────
+   Re-draws on every resize via ResizeObserver so it always fills
+   the available width. Uses smooth Catmull-Rom curves.          */
+(function () {
+
+  /* Realistic 7-day data for a Kajabi creator mid-launch */
+  var DATA = {
+    dates:    ['May 3','May 4','May 5','May 6','May 7','May 8','May 9','May 10'],
+    current:  [1580,   2230,   3410,   1890,   2760,   4120,   3280,   2940],
+    previous: [1200,    890,   1450,   2100,   1670,    980,   1340,   1580],
+  };
+
+  /* Format a dollar value for the Y axis */
+  function fmt(v) {
+    if (v === 0) return '$0';
+    if (v >= 1000) return '$' + (v / 1000).toFixed(0) + 'k';
+    return '$' + v;
+  }
+
+  /* Smooth path through points using Catmull-Rom → cubic Bezier */
+  function smoothPath(pts) {
+    if (!pts.length) return '';
+    var d = 'M' + pts[0].x.toFixed(1) + ',' + pts[0].y.toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)];
+      var p1 = pts[i];
+      var p2 = pts[i + 1];
+      var p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var cp1x = (p1.x + (p2.x - p0.x) / 6).toFixed(1);
+      var cp1y = (p1.y + (p2.y - p0.y) / 6).toFixed(1);
+      var cp2x = (p2.x - (p3.x - p1.x) / 6).toFixed(1);
+      var cp2y = (p2.y - (p3.y - p1.y) / 6).toFixed(1);
+      d += ' C' + cp1x + ',' + cp1y + ' ' + cp2x + ',' + cp2y +
+           ' ' + p2.x.toFixed(1) + ',' + p2.y.toFixed(1);
+    }
+    return d;
+  }
+
+  function render() {
+    var area = document.getElementById('chart-area');
+    if (!area) return;
+    var svg = area.querySelector('svg');
+    if (!svg) return;
+
+    var W  = area.getBoundingClientRect().width;
+    if (W < 10) return; /* not visible yet */
+    var H  = 210;       /* fixed height — gives generous breathing room */
+    var pad = { l: 46, r: 20, t: 16, b: 30 };
+    var cw = W - pad.l - pad.r;
+    var ch = H - pad.t - pad.b;
+    var n  = DATA.dates.length;
+
+    /* Y ceiling: round up to the next clean thousand */
+    var maxVal  = Math.max.apply(null, DATA.current.concat(DATA.previous));
+    var ceiling = Math.ceil(maxVal / 1000) * 1000;
+
+    function xAt(i) { return pad.l + (i / (n - 1)) * cw; }
+    function yAt(v) { return pad.t + ch * (1 - v / ceiling); }
+
+    /* Four evenly-spaced Y ticks */
+    var yTicks = [0, ceiling * 0.33, ceiling * 0.66, ceiling];
+
+    var out = '';
+
+    /* ── Gradient fill under current period line ── */
+    out += '<defs>' +
+      '<linearGradient id="rev-grad" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#111827" stop-opacity="0.06"/>' +
+        '<stop offset="85%" stop-color="#111827" stop-opacity="0"/>' +
+      '</linearGradient>' +
+    '</defs>';
+
+    /* ── Horizontal grid lines + Y labels ── */
+    yTicks.forEach(function (v) {
+      var y  = yAt(v);
+      var lx = (pad.l - 8).toFixed(1);
+      var isBase = (v === 0);
+      out += '<line x1="' + pad.l + '" y1="' + y.toFixed(1) + '"' +
+             ' x2="' + (W - pad.r) + '" y2="' + y.toFixed(1) + '"' +
+             ' stroke="' + (isBase ? '#E5E7EB' : '#F3F4F6') + '" stroke-width="1"/>';
+      out += '<text x="' + lx + '" y="' + (y + 4).toFixed(1) + '"' +
+             ' text-anchor="end" fill="#9CA3AF">' + fmt(Math.round(v)) + '</text>';
+    });
+
+    /* ── X axis date labels ── */
+    DATA.dates.forEach(function (d, i) {
+      out += '<text x="' + xAt(i).toFixed(1) + '" y="' + (H - 6) + '"' +
+             ' text-anchor="middle" fill="#9CA3AF">' + d + '</text>';
+    });
+
+    /* ── Previous period (dashed) ── */
+    var prevPts = DATA.previous.map(function (v, i) { return { x: xAt(i), y: yAt(v) }; });
+    out += '<path d="' + smoothPath(prevPts) + '"' +
+           ' fill="none" stroke="#D1D5DB" stroke-width="1.5" stroke-dasharray="5 3"/>';
+
+    /* ── Current period area fill ── */
+    var currPts = DATA.current.map(function (v, i) { return { x: xAt(i), y: yAt(v) }; });
+    var linePath = smoothPath(currPts);
+    var areaClose = ' L' + (W - pad.r).toFixed(1) + ',' + yAt(0).toFixed(1) +
+                    ' L' + pad.l + ',' + yAt(0).toFixed(1) + ' Z';
+    out += '<path d="' + linePath + areaClose + '" fill="url(#rev-grad)"/>';
+
+    /* ── Current period line ── */
+    out += '<path id="chart-line" d="' + linePath + '" fill="none" stroke="#111827" stroke-width="2"/>';
+
+    /* ── Dot markers at each data point ── */
+    currPts.forEach(function (p) {
+      out += '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '"' +
+             ' r="3" fill="#fff" stroke="#111827" stroke-width="1.75"/>';
+    });
+
+    svg.setAttribute('width',   W);
+    svg.setAttribute('height',  H);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.innerHTML = out;
+  }
+
+  /* Metric card toggle — first card active by default */
+  requestAnimationFrame(function () {
+    var items = document.querySelectorAll('.metric-item');
+    if (items.length) {
+      items[0].classList.add('is-active');
+      items.forEach(function (item) {
+        item.addEventListener('click', function () {
+          items.forEach(function (i) { i.classList.remove('is-active'); });
+          item.classList.add('is-active');
+        });
+      });
+    }
+  });
+
+  /* Wait for shell to inject layout, then draw */
+  requestAnimationFrame(function () {
+    render();
+    /* Re-draw whenever the chart container changes width */
+    var area = document.getElementById('chart-area');
+    if (area && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(render).observe(area);
+    } else {
+      window.addEventListener('resize', render);
+    }
+  });
+
+}());
+</script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script>
+(function () {
+  var mm = gsap.matchMedia();
+
+  mm.add("(prefers-reduced-motion: no-preference)", function () {
+
+    // — Page entrance —
+    var tl = gsap.timeline({ defaults: { ease: "power2.out" } });
+
+    tl.from(".dash-welcome",     { autoAlpha: 0, y: 10, duration: 0.4 })
+      .from(".metrics-card",     { autoAlpha: 0, y: 18, duration: 0.5 }, "-=0.2")
+      .from(".metric-item",      { autoAlpha: 0, y: 8,  stagger: 0.07, duration: 0.4 }, "-=0.3")
+      .from(".info-banner",      { autoAlpha: 0, y: 10, duration: 0.4 }, "+=0.05")
+      .from(".get-more-heading", { autoAlpha: 0, y: 10, duration: 0.4 }, "-=0.1")
+      .from(".promo-card",       { autoAlpha: 0, y: 18, stagger: 0.09, duration: 0.45 }, "-=0.25");
+
+    // — Number countups (metric values + rail values) —
+    function countUp(el, delay) {
+      var raw      = el.textContent.trim();
+      var hasDollar = raw.charAt(0) === '$';
+      var num      = parseFloat(raw.replace(/[$,]/g, ''));
+      if (isNaN(num)) return;
+      var proxy = { v: 0 };
+      gsap.to(proxy, {
+        v: num, duration: 1.4, ease: "power2.out", delay: delay,
+        snap: { v: 1 },
+        onUpdate: function () {
+          el.textContent = (hasDollar ? '$' : '') +
+            Math.round(proxy.v).toLocaleString('en-US');
+        }
+      });
+    }
+
+    var baseDelay = 0.38;
+    document.querySelectorAll('.metric-value').forEach(function (el, i) {
+      countUp(el, baseDelay + i * 0.05);
+    });
+    document.querySelectorAll('.rail-value').forEach(function (el, i) {
+      countUp(el, baseDelay + 0.15 + i * 0.1);
+    });
+
+    // — Chart line draw (fires once after SVG is first populated) —
+    var chartArea = document.getElementById('chart-area');
+    if (chartArea) {
+      var svg = chartArea.querySelector('svg');
+      var observer = new MutationObserver(function () {
+        var line = svg.querySelector('#chart-line');
+        if (!line) return;
+        observer.disconnect();
+        var len = line.getTotalLength();
+        gsap.fromTo(line,
+          { strokeDasharray: len, strokeDashoffset: len },
+          { strokeDashoffset: 0, duration: 1.4, ease: "power2.inOut", delay: 0.25 }
+        );
+      });
+      observer.observe(svg, { childList: true });
+    }
+
+  });
+}());
+</script>
+</body>
+</html>
